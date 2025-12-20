@@ -8,6 +8,9 @@ resource "proxmox_virtual_environment_file" "isucon14_cloud_init" {
     #cloud-config
     
     timezone: Asia/Tokyo
+
+    # SSHパスワード認証を有効化
+    ssh_pwauth: true
     
     packages:
       - ansible
@@ -16,6 +19,7 @@ resource "proxmox_virtual_environment_file" "isucon14_cloud_init" {
       - make
       - snapd
       - sudo
+      - qemu-guest-agent
     
     runcmd:
       - |
@@ -71,4 +75,63 @@ resource "proxmox_virtual_environment_file" "isucon14_cloud_init" {
 
     file_name = "isucon14.cfg"
   }
+}
+
+resource "proxmox_virtual_environment_vm" "isucon14_vm_template" {
+  name     = "isucon14-vm-template"
+  tags     = ["isucon14"]
+  started  = false
+  template = true
+
+  node_name = "pve"
+  vm_id     = 9114
+
+  agent {
+    enabled = true
+  }
+
+  # リソース
+  cpu {
+    cores = 2
+  }
+  memory {
+    dedicated = "4096"
+  }
+  disk {
+    datastore_id = "local-lvm"
+    size         = 20
+    import_from  = proxmox_virtual_environment_download_file.ubuntu_noble_cloud_image.id
+    interface    = "scsi0"
+  }
+  network_device {
+    bridge = "vmbr0"
+  }
+
+
+  # 初期化時設定
+  initialization {
+    user_account {
+      username = "ubuntu"
+      password = "passw0rd"
+    }
+
+    ip_config {
+      ipv4 {
+        address = "dhcp"
+      }
+      ipv6 {
+        address = "dhcp"
+      }
+    }
+
+    dns {
+      servers = ["8.8.8.8", "8.8.4.4"]
+    }
+
+    # cloud-init
+    vendor_data_file_id = proxmox_virtual_environment_file.isucon14_cloud_init.id
+  }
+
+  # その他設定
+  keyboard_layout = "ja"
 }
