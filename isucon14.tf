@@ -37,21 +37,8 @@ resource "proxmox_virtual_environment_file" "isucon14_cloud_init" {
         rm -rf $${GITDIR}
         git clone --depth=1 https://github.com/isucon/isucon14.git $${GITDIR}
     
-        # xbuildが動作しないため、手動でGoをインストール
-        mkdir -p /home/isucon/local/golang
-        curl -s https://go.dev/dl/go1.23.2.linux-amd64.tar.gz | tar -C /home/isucon/local/golang -xzf -
-        cp -a /home/isucon/local/golang/go /home/isucon/local/golang
-        rm -rf /home/isucon/local/golang/go
-
-        # 必要ファイル作成
-        curl -s https://raw.githubusercontent.com/isucon/isucon14/refs/heads/main/provisioning/ansible/roles/xbuild/files/.local.env -o /home/isucon/.local.env
-        sudo -u isucon chmod 644 /home/isucon/.local.env
-        curl -s https://raw.githubusercontent.com/isucon/isucon14/refs/heads/main/provisioning/ansible/roles/xbuild/files/.x -o /home/isucon/.x
-        sudo -u isucon chmod 755 /home/isucon/.x
-        sudo -u isucon bash -c "grep -qxF 'source \$HOME/.local.env' /home/isucon/.profile || echo 'source \$HOME/.local.env' >> /home/isucon/.profile"
-
         # amd64以外でも動作するように
-        # sed -i -e "/go-install/s/$/ `uname -s | tr 'A-Z' 'a-z'` `dpkg --print-architecture`/" $${GITDIR}/provisioning/ansible/roles/xbuild/tasks/main.yml
+        sed -i -e "/go-install/s/$/ `uname -s | tr 'A-Z' 'a-z'` `dpkg --print-architecture`/" $${GITDIR}/provisioning/ansible/roles/xbuild/tasks/main.yml
         sed -i -e "s/_linux_amd64//" $${GITDIR}/provisioning/ansible/roles/bench/tasks/main.yaml
         sed -i -e "/isuadmin-user/d" -e "/envcheck/d" $${GITDIR}/provisioning/ansible/application.yml
         mkdir -p /etc/ssh/sshd_config.d
