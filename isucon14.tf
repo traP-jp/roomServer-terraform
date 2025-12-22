@@ -39,8 +39,8 @@ resource "proxmox_virtual_environment_file" "isucon14_cloud_init" {
     
         # xbuildが動作しないため、手動でGoをインストール
         mkdir -p /home/isucon/local/golang
-        curl -s https://go.dev/dl/go1.23.2.linux-amd64.tar.gz | tar -C /home/isucon/local/golang -xzf -
-        cp -a /home/isucon/local/golang/go /home/isucon/local/golang
+        curl -sL https://go.dev/dl/go1.23.2.linux-amd64.tar.gz | tar -C /home/isucon/local/golang -xzf -
+        cp -a /home/isucon/local/golang/go/* /home/isucon/local/golang/
         rm -rf /home/isucon/local/golang/go
 
         # 必要ファイル作成
