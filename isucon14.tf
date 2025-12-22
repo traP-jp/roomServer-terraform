@@ -39,6 +39,8 @@ resource "proxmox_virtual_environment_file" "isucon14_cloud_init" {
     
         # amd64以外でも動作するように
         sed -i -e "/go-install/s/$/ `uname -s | tr 'A-Z' 'a-z'` `dpkg --print-architecture`/" $${GITDIR}/provisioning/ansible/roles/xbuild/tasks/main.yml
+        # xbuildのリポジトリをtraP版に変更
+        sed -i -e "s|https://github.com/tagomoris/xbuild.git|https://github.com/traP-jp/xbuild.git|g" $${GITDIR}/provisioning/ansible/roles/xbuild/tasks/main.yml
         sed -i -e "s/_linux_amd64//" $${GITDIR}/provisioning/ansible/roles/bench/tasks/main.yaml
         sed -i -e "/isuadmin-user/d" -e "/envcheck/d" $${GITDIR}/provisioning/ansible/application.yml
         mkdir -p /etc/ssh/sshd_config.d

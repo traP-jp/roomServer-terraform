@@ -15,6 +15,7 @@ import {
 
 - `qemu-guest-agent`をインストール
 - SSHパスワード認証を有効化
+- xbuildを`traP-jp/xbuild`に置き換え
 
 ## 謝辞
 
