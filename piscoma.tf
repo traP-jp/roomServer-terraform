@@ -44,9 +44,15 @@ resource "proxmox_virtual_environment_file" "isucoma_app_cloud_init" {
 
         systemctl enable --now qemu-guest-agent
 
-        # isucon ユーザーの作成 (piscoma の配布物・docker-compose は /home/isucon 前提)
+        # isucon ユーザーの作成 (piscoma の配布物・docker-compose は /home/isucon 前提)。
+        # noble の useradd はホームを 750 で作るため、そのままだと ubuntu ユーザーから
+        # /home/isucon/piscoma を読めず参加者がコードを編集できない。755 に開き、
+        # isucon ユーザー自身でも SSH ログインできるようパスワードを設定する
+        # (閉域網・性善説運用。ssh_pwauth は上で有効化済み)。
         id -u isucon >/dev/null 2>&1 || useradd -m -s /bin/bash isucon
         usermod -aG sudo isucon
+        echo 'isucon:isucon' | chpasswd
+        chmod 755 /home/isucon
 
         # Docker CE + compose plugin のインストール (Docker公式手順に準拠)
         install -m 0755 -d /etc/apt/keyrings
@@ -64,7 +70,9 @@ resource "proxmox_virtual_environment_file" "isucoma_app_cloud_init" {
         # 「初回ブート時」に実行される。つまり各VMはブート時点の最新 piscoma を
         # 取得し、初回ブートには Docker インストール + compose build の数分を要する。
         sudo -u isucon git clone https://github.com/kaitoyama/piscoma /home/isucon/piscoma
-        (cd /home/isucon/piscoma/provisioning && docker compose build)
+        # build はローカルビルドのイメージのみを作る。mysql/nginx などの pull 系
+        # イメージもここで取得しておき、compose up 時のネットワーク依存を減らす。
+        (cd /home/isucon/piscoma/provisioning && docker compose build && docker compose pull mysql nginx)
 
         # 2回目以降のブートで docker compose up -d するユニットを配置
         cat <<'UNIT' > /etc/systemd/system/isucoma.service
@@ -105,6 +113,8 @@ resource "proxmox_virtual_environment_vm" "isucoma_app_template" {
   template = true
 
   node_name = "pve"
+  # TODO: roomServer-terraform 側で空いている VM ID を確認して採番すること(暫定値)。
+  # 9114(isucon14) と衝突しない 92xx 帯を仮に使用している。
   vm_id = 9201
 
   agent {
@@ -115,8 +125,14 @@ resource "proxmox_virtual_environment_vm" "isucoma_app_template" {
   # ベンチは prepare -> load -> validation の閉ループで負荷を生成するため、
   # app 側のCPUコア数がそのままチューニング前後のスコア差(伸びしろ)になりやすい。
   # isucon14(2コア)より手厚い4コアを本問題の基準スペックとする。
+  #
+  # type = "host" は必須: プロバイダ既定の qemu64 は x86-64-v2 命令を持たず、
+  # mysql:8.0(8.0.34以降)が起動時に
+  # "Fatal glibc error: CPU does not support x86-64-v2" で即死する(exit 127)。
+  # ホストCPUをそのまま見せることで性能・スコアの一貫性も確保する。
   cpu {
     cores = 4
+    type  = "host"
   }
   memory {
     dedicated = 8192
@@ -247,8 +263,11 @@ resource "proxmox_virtual_environment_vm" "isucoma_bench_template" {
   # CPUバウンドな負荷生成を行うため、このVMのCPUコア数が「何チームを同時に
   # さばけるか」「1ジョブに要する時間」を左右し、実質的にスコア計測全体の
   # スループット上限を規定する。app と揃えて4コアとする。
+  # type = "host" は app テンプレートと同じ理由(qemu64 では負荷生成性能が
+  # 大きく落ち、スコアの一貫性が崩れる)で必須。
   cpu {
     cores = 4
+    type  = "host"
   }
   memory {
     dedicated = 8192
